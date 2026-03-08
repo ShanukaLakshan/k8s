@@ -1,0 +1,70 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: native-code
+  labels:
+    app: api
+spec:
+  replicas: 2
+  progressDeadlineSeconds: 120  # mark rollout failed after 2 min, triggers rollback
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0  # 100% availability during rollout
+  selector:
+    matchLabels:
+      app: api
+  template:
+    metadata:
+      labels:
+        app: api
+    spec:
+      initContainers:
+        - name: wait-mongodb
+          image: mongo:7
+          command:
+            - sh
+            - -c
+            - |
+              for i in $(seq 1 30); do
+                if mongosh "mongodb://mongodb:27017" --eval "db.adminCommand('ping')" 2>/dev/null; then
+                  exit 0
+                fi
+                echo "Waiting for MongoDB... ($i/30)"
+                sleep 2
+              done
+              exit 1
+      containers:
+        - name: api
+          image: native-code:latest  # build from project root; override via kustomize
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+          env:
+            - name: PROCESSING_NODE
+              value: "false"
+            - name: MONGODB_URI
+              value: "mongodb://mongodb:27017"
+          resources:
+            requests:
+              memory: 256Mi
+              cpu: 250m
+            limits:
+              memory: 512Mi
+              cpu: "1"
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 30
+            timeoutSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 3
+            periodSeconds: 10
+            timeoutSeconds: 5

@@ -1,0 +1,27 @@
+# Optional: use instead of nginx Service when cluster has Ingress controller
+# (e.g. nginx-ingress, traefik). Remove nginx-* from kustomization if using this.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: native-code-api
+  namespace: native-code
+  annotations:
+    # nginx-ingress: proxy timeouts
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "30"
+    nginx.ingress.kubernetes.io/proxy-next-upstream: "error timeout http_502 http_503"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: native-code.local  # or your domain
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: api
+                port:
+                  number: 8000
+  # tls:
+#   - hosts: [native-code.example.com]
+#     secretName: native-code-tls

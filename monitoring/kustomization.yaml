@@ -1,0 +1,26 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: monitoring
+
+resources:
+  - namespace.yaml
+  - prometheus-rbac.yaml
+  - prometheus-configmap.yaml
+  - prometheus-deployment.yaml
+  - node-exporter.yaml
+  - kube-state-metrics.yaml
+  - grafana-datasource.yaml
+  - grafana-dashboard-provider.yaml
+  - grafana-deployment.yaml
+
+generatorOptions:
+  disableNameSuffixHash: true
+
+configMapGenerator:
+  - name: grafana-dashboard-native-code
+    files:
+      - native_code.json=grafana-dashboard-enterprise.json
+    options:
+      labels:
+        grafana_dashboard: "1"
